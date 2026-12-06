@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Policy Admin Panel</title>
+<style>
+  :root {
+    --main: #5b6fa8;
+    --main-hover: #6c80ba;
+    --light: #eef1fa;
+    --bg: #f6f7fb;
+    --bdr: #e3e7f0;
+    --bdr-strong: #cfd6e6;
+    --txt: #3a4258;
+    --muted: #7b869c;
+    --green: #4fa58a;
+    --green-dark: #3f8f76;
+    --green-bg: #e3f4ec;
+    --red: #d9645f;
+    --red-dark: #c4504b;
+    --red-bg: #fdf3f2;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--txt);
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+  }
+
+  /* Top bar */
+  .top-bar {
+    background: var(--main);
+    color: white;
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+
+  .top-bar h1 { font-size: 1.3rem; font-weight: bold; }
+  .top-bar p { font-size: 0.8rem; opacity: 0.85; margin-top: 2px; }
+
+  .stats-bar { display: flex; gap: 24px; align-items: center; }
+
+  .stat {
+    text-align: center;
+    background: rgba(255,255,255,0.18);
+    border-radius: 8px;
+    padding: 8px 16px;
+  }
+
+  .stat-value { font-size: 1.4rem; font-weight: bold; color: #ffffff; }
+  .stat-label { font-size: 0.7rem; color: rgba(255,255,255,0.8); text-transform: uppercase; }
+
+  .container { max-width: 860px; margin: 0 auto; padding: 32px 24px; }
+
+  /* Section cards */
+  .card {
+    background: #ffffff;
+    border: 1px solid var(--bdr);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 8px rgba(60,70,110,0.05);
+  }
+
+  .card-title {
+    font-size: 1rem;
+    font-weight: bold;
+    color: var(--main);
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--light);
+  }
+
+  /* Auth section */
+  .auth-row { display: flex; align-items: center; gap: 12px; }
+
+  .auth-row label {
+    font-size: 0.9rem;
+    font-weight: bold;
+    color: var(--txt);
+    white-space: nowrap;
+  }
+
+  .auth-row input {
+    flex: 1;
+    border: 1px solid var(--bdr-strong);
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 0.95rem;
+    color: var(--txt);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .auth-row input:focus {
+    border-color: var(--main);
+    box-shadow: 0 0 0 3px rgba(107,132,201,0.15);
+  }
+
+  .auth-indicator {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #ccd2de;
+    flex-shrink: 0;
+  }
+
+  .auth-indicator.ok { background: var(--green); }
+  .auth-indicator.fail { background: var(--red); }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed var(--bdr-strong);
+    border-radius: 10px;
+    padding: 36px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: #fafbfe;
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--main);
+    background: var(--light);
+  }
+
+  .upload-icon { font-size: 2.5rem; margin-bottom: 10px; display: block; }
+
+  .upload-zone h3 {
+    font-size: 1.05rem;
+    font-weight: bold;
+    color: var(--main);
+    margin-bottom: 6px;
+  }
+
+  .upload-zone p { font-size: 0.85rem; color: var(--muted); }
+
+  #file-input { display: none; }
+
+  .upload-btn {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 10px 28px;
+    background: var(--main);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .upload-btn:hover { background: var(--main-hover); }
+  .upload-btn:disabled { background: #aab4d0; cursor: not-allowed; }
+
+  /* Progress */
+  .upload-progress { display: none; margin-top: 14px; }
+
+  .progress-bar {
+    height: 6px;
+    background: var(--bdr);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--main);
+    width: 0%;
+    transition: width 0.3s;
+  }
+
+  /* Document list */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .section-title { font-size: 1rem; font-weight: bold; color: var(--main); }
+
+  .refresh-btn {
+    background: #fff;
+    border: 1px solid var(--bdr-strong);
+    border-radius: 6px;
+    padding: 6px 14px;
+    color: var(--main);
+    font-size: 0.85rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .refresh-btn:hover { background: var(--light); }
+
+  .doc-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .doc-card {
+    background: #ffffff;
+    border: 1px solid var(--bdr);
+    border-radius: 8px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .doc-card:hover { border-color: var(--main); background: #fafbfe; }
+
+  .doc-icon {
+    width: 38px;
+    height: 38px;
+    background: var(--light);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+  }
+
+  .doc-info { flex: 1; min-width: 0; }
+
+  .doc-name {
+    font-weight: bold;
+    font-size: 0.95rem;
+    color: var(--txt);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+  }
+
+  .doc-meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .doc-meta span { font-size: 0.8rem; color: var(--muted); }
+
+  .badge {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: bold;
+  }
+
+  .badge-active { background: var(--green-bg); color: var(--green-dark); }
+  .badge-chunks { background: var(--light); color: var(--main); }
+
+  .delete-btn {
+    background: none;
+    border: 1px solid var(--bdr);
+    border-radius: 6px;
+    padding: 7px 14px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .delete-btn:hover {
+    border-color: var(--red);
+    color: var(--red);
+    background: var(--red-bg);
+  }
+
+  /* Toast */
+  .toast-container {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .toast {
+    padding: 12px 18px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: bold;
+    border-left: 4px solid;
+    max-width: 320px;
+    background: #fff;
+    box-shadow: 0 2px 10px rgba(60,70,110,0.14);
+  }
+
+  .toast-success { border-color: var(--green); color: var(--green-dark); }
+  .toast-error   { border-color: var(--red); color: var(--red-dark); }
+  .toast-info    { border-color: var(--main); color: var(--main); }
+
+  /* Empty state */
+  .empty-state { text-align: center; padding: 40px; color: var(--muted); font-size: 0.9rem; }
+
+  /* Spinner */
+  .spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255,255,255,0.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Confirm dialog */
+  .confirm-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(40,48,72,0.4);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .confirm-overlay.active { display: flex; }
+
+  .confirm-box {
+    background: #fff;
+    border: 1px solid var(--bdr);
+    border-radius: 10px;
+    padding: 32px;
+    max-width: 400px;
+    width: 90%;
+    text-align: center;
+    box-shadow: 0 8px 30px rgba(60,70,110,0.18);
+  }
+
+  .confirm-box h3 { font-size: 1.1rem; margin-bottom: 8px; color: var(--txt); }
+  .confirm-box p  { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+
+  .confirm-actions { display: flex; gap: 12px; justify-content: center; }
+
+  .btn-cancel {
+    padding: 10px 22px;
+    background: #fff;
+    border: 1px solid var(--bdr-strong);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .btn-cancel:hover { background: var(--bg); }
+
+  .btn-confirm-delete {
+    padding: 10px 22px;
+    background: var(--red);
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .btn-confirm-delete:hover { background: var(--red-dark); }
+</style>
+</head>
+<body>
+
+<div class="toast-container" id="toasts"></div>
+
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <h3>Delete Document?</h3>
+    <p id="confirmFileName">This will remove all chunks from ChromaDB permanently.</p>
+    <div class="confirm-actions">
+      <button class="btn-cancel" onclick="closeConfirm()">Cancel</button>
+      <button class="btn-confirm-delete" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="top-bar">
+  <div>
+    <h1>📋 Policy Admin Panel</h1>
+    <p>Document Manager</p>
+  </div>
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-value" id="totalDocs">—</div>
+      <div class="stat-label">Documents</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="totalChunks">—</div>
+      <div class="stat-label">Total Chunks</div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Step 1: API Key -->
+  <div class="card">
+    <div class="card-title">Step 1 — Enter Admin API Key</div>
+    <div class="auth-row">
+      <label for="apiKey">API Key</label>
+      <input type="password" id="apiKey" placeholder="Paste your Admin API key here" oninput="saveKey()" />
+      <div class="auth-indicator" id="authIndicator" title="Green = connected, Red = wrong key"></div>
+    </div>
+  </div>
+
+  <!-- Step 2: Upload -->
+  <div class="card">
+    <div class="card-title">Step 2 — Upload a Policy Document (PDF only)</div>
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('file-input').click()"
+         ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+      <span class="upload-icon">📄</span>
+      <h3>Click here to choose a PDF</h3>
+      <p>Or drag and drop a PDF file into this box</p>
+      <button class="upload-btn" id="uploadBtn" onclick="event.stopPropagation()">Choose PDF File</button>
+      <div class="upload-progress" id="uploadProgress">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+      <input type="file" id="file-input" accept=".pdf" onchange="handleFileSelect(event)" />
+    </div>
+  </div>
+
+  <!-- Step 3: Document List -->
+  <div class="section-header">
+    <span class="section-title">📁 Uploaded Policy Documents</span>
+    <button class="refresh-btn" onclick="loadDocuments()">↻ Refresh List</button>
+  </div>
+  <div class="doc-list" id="docList">
+    <div class="empty-state">Loading documents…</div>
+  </div>
+
+</div>
+
+<script>
+  let pendingDeleteId = null;
+  let pendingDeleteName = null;
+
+  // Load saved key
+  const savedKey = localStorage.getItem('admin_api_key') || '';
+  document.getElementById('apiKey').value = savedKey;
+
+  function saveKey() {
+    localStorage.setItem('admin_api_key', document.getElementById('apiKey').value);
+  }
+
+  function getKey() {
+    return document.getElementById('apiKey').value.trim();
+  }
+
+  function toast(msg, type = 'info') {
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.textContent = msg;
+    document.getElementById('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  async function loadDocuments() {
+    const key = getKey();
+    const indicator = document.getElementById('authIndicator');
+
+    try {
+      const res = await fetch('/admin/policy/list', {
+        headers: { 'X-Admin-Key': key }
+      });
+
+      if (res.status === 401) {
+        indicator.className = 'auth-indicator fail';
+        document.getElementById('docList').innerHTML = '<div class="empty-state">⚠ Invalid API key — enter your ADMIN_API_KEY</div>';
+        document.getElementById('totalDocs').textContent = '—';
+        document.getElementById('totalChunks').textContent = '—';
+        return;
+      }
+
+      indicator.className = 'auth-indicator ok';
+      const data = await res.json();
+      const docs = data.documents || [];
+
+      document.getElementById('totalDocs').textContent = docs.length;
+      document.getElementById('totalChunks').textContent = docs.reduce((s, d) => s + (d.chunk_count || 0), 0);
+
+      if (docs.length === 0) {
+        document.getElementById('docList').innerHTML = '<div class="empty-state">No documents ingested yet. Upload a PDF above.</div>';
+        return;
+      }
+
+      document.getElementById('docList').innerHTML = docs.map(doc => `
+        <div class="doc-card" id="card-${doc.document_id}">
+          <div class="doc-icon">📋</div>
+          <div class="doc-info">
+            <div class="doc-name" title="${doc.filename}">${doc.filename}</div>
+            <div class="doc-meta">
+              <span class="badge badge-active">${doc.status || 'active'}</span>
+              <span class="badge badge-chunks">${doc.chunk_count} chunks</span>
+              <span>${formatDate(doc.upload_date)}</span>
+            </div>
+          </div>
+          <button class="delete-btn" onclick="askDelete('${doc.document_id}', '${escapeHtml(doc.filename)}')">✕ Remove</button>
+        </div>
+      `).join('');
+
+    } catch (err) {
+      indicator.className = 'auth-indicator fail';
+      document.getElementById('docList').innerHTML = '<div class="empty-state">Could not connect to server.</div>';
+    }
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+  }
+
+  function askDelete(id, name) {
+    pendingDeleteId = id;
+    pendingDeleteName = name;
+    document.getElementById('confirmFileName').textContent = `"${name}" will be permanently removed from ChromaDB.`;
+    document.getElementById('confirmOverlay').classList.add('active');
+  }
+
+  function closeConfirm() {
+    pendingDeleteId = null;
+    document.getElementById('confirmOverlay').classList.remove('active');
+  }
+
+  async function confirmDelete() {
+    if (!pendingDeleteId) return;
+    const id = pendingDeleteId;
+    pendingDeleteId = null;
+    document.getElementById('confirmOverlay').classList.remove('active');
+    const card = document.getElementById(`card-${id}`);
+    if (card) card.style.opacity = '0.4';
+
+    try {
+      const res = await fetch(`/admin/policy/${id}`, {
+        method: 'DELETE',
+        headers: { 'X-Admin-Key': getKey() }
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast('Document deleted successfully', 'success');
+        loadDocuments();
+      } else {
+        toast(data.error || 'Delete failed', 'error');
+        if (card) card.style.opacity = '1';
+      }
+    } catch (err) {
+      toast('Network error during delete', 'error');
+      if (card) card.style.opacity = '1';
+    }
+  }
+
+  // Upload handling
+  function handleDragOver(e) {
+    e.preventDefault();
+    document.getElementById('uploadZone').classList.add('drag-over');
+  }
+
+  function handleDragLeave() {
+    document.getElementById('uploadZone').classList.remove('drag-over');
+  }
+
+  function handleDrop(e) {
+    e.preventDefault();
+    document.getElementById('uploadZone').classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type === 'application/pdf') uploadFile(file);
+    else toast('Please drop a PDF file', 'error');
+  }
+
+  function handleFileSelect(e) {
+    const file = e.target.files[0];
+    if (file) uploadFile(file);
+  }
+
+  async function uploadFile(file) {
+    const key = getKey();
+    if (!key) { toast('Enter your Admin API Key first', 'error'); return; }
+
+    const btn = document.getElementById('uploadBtn');
+    const progress = document.getElementById('uploadProgress');
+    const fill = document.getElementById('progressFill');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Uploading...';
+    progress.style.display = 'block';
+    fill.style.width = '30%';
+
+    toast(`Uploading ${file.name}...`, 'info');
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      fill.style.width = '60%';
+      const res = await fetch('/admin/policy/upload', {
+        method: 'POST',
+        headers: { 'X-Admin-Key': key },
+        body: formData
+      });
+
+      fill.style.width = '100%';
+      const data = await res.json();
+
+      if (data.success) {
+        toast(`✓ Ingested ${data.chunk_count} chunks from ${file.name}`, 'success');
+        loadDocuments();
+      } else {
+        toast(data.error || 'Upload failed', 'error');
+      }
+    } catch (err) {
+      toast('Upload failed — server error', 'error');
+    } finally {
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = 'Choose PDF File';
+        progress.style.display = 'none';
+        fill.style.width = '0%';
+        document.getElementById('file-input').value = '';
+      }, 800);
+    }
+  }
+
+  // Initial load
+  loadDocuments();
+  // Auto-refresh every 30s
+  setInterval(loadDocuments, 30000);
+</script>
+</body>
+</html>

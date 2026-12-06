@@ -1,0 +1,148 @@
+{
+    "attendance": {
+        "columns": {
+            "attendance_id": "int",
+            "student_id": "int",
+            "course_id": "int",
+            "attendance_percent": "decimal(5,2)"
+        }
+    },
+    "book_issues": {
+        "columns": {
+            "issue_id": "int",
+            "student_id": "int",
+            "book_id": "int"
+        }
+    },
+    "courses": {
+        "columns": {
+            "course_id": "int",
+            "department_id": "int",
+            "course_code": "varchar(20)",
+            "course_name": "varchar(200)",
+            "credits": "int"
+        }
+    },
+    "departments": {
+        "columns": {
+            "department_id": "int",
+            "name": "varchar(100)",
+            "budget": "decimal(15,2)"
+        }
+    },
+    "enrollments": {
+        "columns": {
+            "enrollment_id": "int",
+            "student_id": "int",
+            "course_id": "int",
+            "semester_id": "int",
+            "grade": "varchar(5)"
+        }
+    },
+    "exam_results": {
+        "columns": {
+            "result_id": "int",
+            "exam_id": "int",
+            "student_id": "int",
+            "marks": "varchar(20)"
+        }
+    },
+    "exams": {
+        "columns": {
+            "exam_id": "int",
+            "course_id": "int",
+            "exam_name": "varchar(100)"
+        }
+    },
+    "fee_invoices": {
+        "columns": {
+            "invoice_id": "int",
+            "student_id": "int",
+            "amount": "varchar(20)"
+        }
+    },
+    "fee_payments": {
+        "columns": {
+            "payment_id": "int",
+            "invoice_id": "int",
+            "amount": "varchar(20)"
+        }
+    },
+    "hostel_allocations": {
+        "columns": {
+            "allocation_id": "int",
+            "student_id": "int",
+            "room_id": "int"
+        }
+    },
+    "hostel_rooms": {
+        "columns": {
+            "room_id": "int",
+            "hostel_id": "int",
+            "capacity": "int"
+        }
+    },
+    "hostels": {
+        "columns": {
+            "hostel_id": "int",
+            "hostel_name": "varchar(100)"
+        }
+    },
+    "library_books": {
+        "columns": {
+            "book_id": "int",
+            "title": "varchar(200)"
+        }
+    },
+    "parents": {
+        "columns": {
+            "parent_id": "int",
+            "student_id": "int",
+            "parent_name": "varchar(100)",
+            "phone": "varchar(50)",
+            "relation_type": "varchar(30)"
+        }
+    },
+    "professors": {
+        "columns": {
+            "professor_id": "int",
+            "department_id": "int",
+            "name": "varchar(100)",
+            "email": "varchar(200)"
+        }
+    },
+    "programs": {
+        "columns": {
+            "program_id": "int",
+            "department_id": "int",
+            "name": "varchar(100)"
+        }
+    },
+    "scholarships": {
+        "columns": {
+            "scholarship_id": "int",
+            "student_id": "int",
+            "amount": "varchar(20)"
+        }
+    },
+    "semesters": {
+        "columns": {
+            "semester_id": "int",
+            "semester_name": "varchar(50)"
+        }
+    },
+    "students": {
+        "columns": {
+            "student_id": "int",
+            "reg_no": "varchar(30)",
+            "first_name": "varchar(100)",
+            "last_name": "varchar(100)",
+            "email": "varchar(200)",
+            "phone": "varchar(50)",
+            "scholarship_percent": "varchar(20)",
+            "fee_balance": "varchar(50)",
+            "status": "varchar(30)",
+            "program_id": "int"
+        }
+    }
+}

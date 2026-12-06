@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NL2SQL Chatbot</title>
+  <meta name="description" content="Ask questions about your data in natural language. Our AI converts your query to SQL and returns instant answers." />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --navy: #5b6fa8;
+      --blue: #7a8fc7;
+      --mid:  #6c80ba;
+      --light:#eef1fa;
+      --acc:  #6b84c9;
+      --green:#4fa58a;
+      --red:  #d9645f;
+      --bdr:  #e3e7f0;
+      --txt:  #3a4258;
+      --muted:#7b869c;
+      --surf: #ffffff;
+      --bg:   #f6f7fb;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--txt);font-family:'Inter',sans-serif;min-height:100vh}
+
+    /* TOPBAR */
+    .topbar{background:var(--navy);padding:0 32px;display:flex;align-items:center;height:72px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+    .topbar-brand{display:flex;align-items:center;gap:14px;padding-right:28px;border-right:1px solid rgba(255,255,255,.25)}
+    .uni-name{color:#fff;font-size:16px;font-weight:700;line-height:1.25}
+    .uni-name span{display:block;font-weight:400;font-size:13px;opacity:.85}
+    .topbar-bot{display:flex;align-items:center;gap:14px;padding-left:28px}
+    .bot-icon{width:44px;height:44px;background:rgba(255,255,255,.18);border-radius:50%;border:1.5px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-size:22px}
+    .bot-text h2{color:#fff;font-size:17px;font-weight:700}
+    .bot-text p{color:rgba(255,255,255,.8);font-size:12px;margin-top:2px}
+
+    /* LAYOUT */
+    .wrap{max-width:1280px;margin:0 auto;padding:24px 20px}
+    .two-col{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+
+    /* CARD */
+    .card{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;box-shadow:0 2px 8px rgba(60,70,110,.05);overflow:hidden}
+    .card-hd{padding:14px 18px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;gap:10px}
+    .card-hd-icon{width:28px;height:28px;border-radius:7px;background:var(--light);display:flex;align-items:center;justify-content:center;font-size:14px}
+    .card-hd h3{font-size:13px;font-weight:600;color:var(--txt)}
+    .card-bd{padding:16px 18px}
+
+    /* LEFT */
+    .left{display:flex;flex-direction:column;gap:16px}
+    textarea#q{width:100%;border:1.5px solid var(--bdr);border-radius:9px;padding:11px 13px;font-family:'Inter',sans-serif;font-size:14px;color:var(--txt);resize:none;outline:none;transition:border-color .2s,box-shadow .2s;line-height:1.5;min-height:82px}
+    textarea#q:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(107,132,201,.15)}
+    textarea#q::placeholder{color:#b0b8cc}
+    .send-row{display:flex;justify-content:flex-end;margin-top:8px}
+    .send-btn{background:var(--navy);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:15px;cursor:pointer;transition:background .2s;display:flex;align-items:center;font-weight:700}
+    .send-btn:hover{background:var(--mid)}
+    .send-btn:disabled{opacity:.4;cursor:not-allowed}
+
+    .fmt-label{font-size:12px;color:var(--muted);margin-bottom:10px;display:block}
+    .fmt-opt{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--bdr);cursor:pointer}
+    .fmt-opt:last-of-type{border-bottom:none}
+    .fmt-opt input{width:15px;height:15px;accent-color:var(--navy);cursor:pointer;flex-shrink:0}
+    .fmt-badge{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+    .fmt-name{font-size:13px;font-weight:500;color:var(--txt)}
+
+    .get-btn{width:100%;background:var(--navy);color:#fff;border:none;border-radius:9px;padding:13px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:background .2s;margin-top:14px}
+    .get-btn:hover{background:var(--mid)}
+    .get-btn:disabled{opacity:.5;cursor:not-allowed}
+
+    /* History */
+    .hist-title{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.5px;margin-bottom:8px}
+    .hist-item{background:#fff;border:1px solid var(--bdr);border-radius:8px;padding:9px 13px;margin-bottom:6px;cursor:pointer;transition:border-color .15s}
+    .hist-item:hover{border-color:var(--acc)}
+    .hist-q{font-size:13px;color:var(--txt);margin-bottom:2px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+    .hist-sql{font-family:'Roboto Mono',monospace;font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rbadge{font-size:10px;background:var(--light);color:var(--navy);padding:2px 7px;border-radius:4px;font-weight:700;flex-shrink:0}
+
+    /* Welcome */
+    .welcome{background:#fff;border:1px solid var(--bdr);border-radius:12px;box-shadow:0 2px 8px rgba(60,70,110,.05);padding:48px 32px;text-align:center}
+    .w-title{font-size:21px;font-weight:700;color:var(--navy);margin-bottom:9px}
+    .w-desc{font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:22px}
+    .ex-box{background:var(--light);border-radius:10px;padding:14px 18px;text-align:left}
+    .ex-box-title{font-size:12px;font-weight:600;color:var(--navy);margin-bottom:8px;display:flex;align-items:center;gap:5px}
+    .ex-box ul{list-style:none}
+    .ex-box li{font-size:13px;color:var(--muted);padding:4px 0 4px 12px;position:relative;cursor:pointer;transition:color .15s}
+    .ex-box li::before{content:'\2022';position:absolute;left:0;color:var(--acc)}
+    .ex-box li:hover{color:var(--navy)}
+
+    /* Result card */
+    .res-card{background:#fff;border:1px solid var(--bdr);border-radius:12px;box-shadow:0 2px 8px rgba(60,70,110,.05);overflow:hidden;animation:fadeUp .3s ease;margin-bottom:16px}
+    .res-card:last-child{margin-bottom:0}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+    .res-hd{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;padding:14px 20px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+    .res-hd-q{font-size:14px;font-weight:600;line-height:1.4;flex:1}
+    .res-hd-meta{font-family:'Roboto Mono',monospace;font-size:11px;opacity:.8;white-space:nowrap;margin-top:2px}
+
+    .sql-bar{background:#f3f5fc;border-bottom:1px solid var(--bdr);padding:10px 20px}
+    .sql-lbl{font-size:10px;color:var(--muted);font-weight:600;letter-spacing:.5px;margin-bottom:3px}
+    .sql-txt{font-family:'Roboto Mono',monospace;font-size:12px;color:var(--acc);white-space:pre-wrap;word-break:break-all;line-height:1.5}
+
+    .tmpl-bar{background:#fafbfe;border-bottom:1px solid var(--bdr);padding:10px 20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .tmpl-bar-lbl{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.4px;margin-right:4px;white-space:nowrap}
+    .tmpl-tab{border:1px solid var(--bdr);background:#fff;border-radius:6px;padding:5px 12px;font-size:12px;cursor:pointer;color:var(--muted);font-family:'Roboto Mono',monospace;transition:all .15s;white-space:nowrap}
+    .tmpl-tab:hover{border-color:var(--acc);color:var(--acc)}
+    .tmpl-tab.active{border-color:var(--navy);background:var(--navy);color:#fff;font-weight:600}
+
+    /* Table */
+    .tbl-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    thead th{background:#f0f3fa;color:var(--navy);font-weight:600;padding:10px 15px;text-align:left;border-bottom:2px solid var(--bdr);white-space:nowrap;font-size:12px;font-family:'Roboto Mono',monospace;letter-spacing:.3px}
+    tbody td{padding:9px 15px;border-bottom:1px solid #f0f2f8;color:var(--txt);font-size:13px}
+    tbody tr:last-child td{border-bottom:none}
+    tbody tr:hover td{background:#f7f9fe}
+    tbody tr.highlighted-row{background-color:#FEE2E2 !important;border-left:4px solid #DC2626}
+    tbody tr.highlighted-row td{background-color:#FEE2E2 !important}
+    .null-val{color:var(--muted);font-style:italic;font-size:12px}
+
+    /* Card view */
+    .card-grid-view{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;padding:18px}
+    .data-card-item{background:#fff;border:1px solid var(--bdr);border-radius:10px;padding:16px;box-shadow:0 2px 8px rgba(60,70,110,.06);transition:transform .2s,box-shadow .2s}
+    .data-card-item:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(60,70,110,.12)}
+    .data-card-field{margin-bottom:8px}
+    .data-card-key{font-family:'Roboto Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+    .data-card-val{font-size:13px;font-weight:600;color:var(--txt);margin-top:2px;word-break:break-word}
+
+    /* Report view */
+    .report-view{padding:28px 24px}
+    .report-logo-bar{font-family:'Roboto Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:2px;margin-bottom:16px}
+    .report-heading{font-size:1.3rem;font-weight:800;color:var(--txt);margin-bottom:4px}
+    .report-meta-bar{font-family:'Roboto Mono',monospace;font-size:11px;color:var(--muted);margin-bottom:18px;padding-bottom:18px;border-bottom:2px solid var(--bdr)}
+    .report-sql-block{background:#f3f5fc;border-left:3px solid var(--acc);padding:10px 14px;margin-bottom:18px;font-family:'Roboto Mono',monospace;font-size:11px;color:var(--acc);word-break:break-all;border-radius:0 6px 6px 0}
+    .report-summary-bar{font-family:'Roboto Mono',monospace;font-size:11px;color:var(--muted);border-top:2px solid var(--bdr);padding-top:14px;margin-top:8px}
+
+    /* Dashboard view */
+    .dash-view{padding:18px}
+    .dash-hdr{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;border-radius:10px;padding:20px 24px;margin-bottom:16px}
+    .dash-hdr-title{font-size:1.1rem;font-weight:800;margin-bottom:3px}
+    .dash-hdr-sub{font-family:'Roboto Mono',monospace;font-size:10px;opacity:.75}
+    .dash-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+    .stat-card{background:#fff;border:1px solid var(--bdr);border-radius:9px;padding:14px 18px;text-align:center}
+    .stat-num{font-size:1.8rem;font-weight:800;color:var(--navy)}
+    .stat-lbl{font-family:'Roboto Mono',monospace;font-size:10px;color:var(--muted);margin-top:3px}
+    .dash-tbl-wrap{background:#fff;border:1px solid var(--bdr);border-radius:9px;overflow:hidden}
+    .dash-tbl-head{background:var(--navy);color:#fff;padding:10px 16px;font-weight:700;font-size:13px}
+
+    /* Minimal view */
+    .minimal-view{padding:20px 24px;font-family:'Roboto Mono',monospace}
+    .minimal-q{font-size:13px;color:var(--muted);margin-bottom:4px}
+    .minimal-sql-line{font-size:11px;color:var(--acc);margin-bottom:18px;font-style:italic;word-break:break-all}
+    .minimal-divider{border:none;border-top:1px solid var(--bdr);margin:10px 0}
+    .minimal-row{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #f5f5f5;font-size:12px;flex-wrap:wrap}
+    .minimal-row:last-child{border-bottom:none}
+    .minimal-col{min-width:100px;max-width:200px;color:var(--muted);font-size:10px;flex-shrink:0}
+    .minimal-val{color:var(--txt);word-break:break-word}
+
+    /* Analytics view */
+    .analytics-view{background:#4a5578;border-radius:0 0 10px 10px;padding:20px}
+    .analytics-title{color:#fff;font-size:1rem;font-weight:800;margin-bottom:2px}
+    .analytics-sub{font-family:'Roboto Mono',monospace;font-size:10px;color:rgba(255,255,255,.55);margin-bottom:16px}
+    .analytics-kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+    .kpi-box{background:rgba(255,255,255,.09);border-radius:8px;padding:12px 18px;flex:1;min-width:110px}
+    .kpi-num{font-size:1.4rem;font-weight:800;color:#c7d2fe}
+    .kpi-lbl{font-family:'Roboto Mono',monospace;font-size:10px;color:rgba(255,255,255,.55);margin-top:2px}
+    .analytics-table{width:100%;border-collapse:collapse;font-family:'Roboto Mono',monospace;font-size:11px}
+    .analytics-table th{color:#c7d2fe;border-bottom:1px solid rgba(255,255,255,.12);padding:7px 12px;text-align:left;font-size:10px;letter-spacing:1px;background:transparent}
+    .analytics-table td{padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.06);color:rgba(255,255,255,.88)}
+    .analytics-table tr:hover td{background:rgba(255,255,255,.06)}
+    .bar-bg{height:4px;background:rgba(255,255,255,.12);border-radius:2px;margin-top:5px}
+    .bar-fill{height:4px;background:linear-gradient(90deg,#9aa8f0,#b8a6f0);border-radius:2px}
+
+    /* Footer strip of result */
+    .res-foot{padding:9px 20px;font-size:12px;color:var(--muted);background:#fafbfe;border-top:1px solid var(--bdr);font-family:'Roboto Mono',monospace;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+    .exp-group{display:flex;gap:6px;flex-wrap:wrap}
+    .exp-btn{background:#fff;border:1px solid var(--bdr);border-radius:6px;padding:4px 11px;font-size:11px;cursor:pointer;color:var(--muted);transition:all .15s;font-family:'Roboto Mono',monospace}
+    .exp-btn:hover{border-color:var(--green);color:var(--green);background:#f1faf6}
+
+    /* Policy / OOS / Error */
+    .policy-box{margin:18px;background:#f1faf6;border:1px solid #c6e8da;border-left:4px solid var(--green);border-radius:8px;padding:16px 18px;font-size:14px;line-height:1.7;color:var(--txt)}
+    .oos-box{margin:18px;background:#f8fafc;border:1px solid var(--bdr);border-radius:8px;padding:16px 18px;font-size:14px;line-height:1.7;color:var(--muted)}
+    .src-item{margin-top:8px;background:#fff;border:1px solid var(--bdr);border-radius:6px;padding:9px 13px;font-size:12px}
+    .err-box{margin:18px;background:#fdf3f2;border:1px solid #f3cfcc;border-radius:8px;padding:14px 18px;color:var(--red);font-family:'Roboto Mono',monospace;font-size:12px}
+    .zero-box{padding:28px;text-align:center;color:var(--muted);font-size:13px;font-family:'Roboto Mono',monospace}
+
+    /* Loading */
+    .loading-box{padding:48px;text-align:center;color:var(--muted);font-size:13px}
+    .spinner{width:30px;height:30px;border:3px solid #e3e7f5;border-top-color:var(--navy);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 13px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* Sidebar download */
+    .dl-sidebar-btn{width:100%;background:var(--green);color:#fff;border:none;border-radius:9px;padding:11px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:background .2s,opacity .2s}
+    .dl-sidebar-btn:hover:not(:disabled){background:#3f8f76}
+    .dl-sidebar-btn:disabled{opacity:.38;cursor:not-allowed;background:var(--muted)}
+    .dl-fmt-tag{font-size:11px;background:var(--light);color:var(--navy);border:1px solid var(--bdr);padding:2px 9px;border-radius:4px;font-weight:600;font-family:'Roboto Mono',monospace}
+
+    /* Page footer */
+    .page-footer{background:var(--navy);color:rgba(255,255,255,.8);margin-top:36px;font-family:'Inter',sans-serif}
+    .page-footer-top{border-bottom:1px solid rgba(255,255,255,.15);padding:28px 40px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px}
+    .page-footer-brand{display:flex;align-items:center;gap:16px}
+    .page-footer-bottom{padding:13px 40px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:11px;opacity:.7}
+
+    /* DATA QUALITY */
+    .dq-top-banner{background:#fdf3f2;border-bottom:2px solid #f3cfcc;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;cursor:pointer;transition:background .2s}
+    .dq-top-banner:hover{background:#fbe9e7}
+    .dq-top-banner .dq-info{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .dq-top-banner .dq-badge{background:#dc2626;color:#fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0}
+    .dq-top-banner .dq-text{font-size:14px;font-weight:500;color:var(--txt)}
+    .dq-top-banner .dq-text strong{color:#dc2626}
+    .dq-top-banner .dq-arrow{font-size:18px;color:#dc2626;transition:transform .3s}
+    .dq-top-banner .dq-arrow.open{transform:rotate(180deg)}
+    .dq-bottom-section{padding:16px 20px;border-top:2px solid #f3cfcc;background:#faf6f6;display:none}
+    .dq-bottom-section.visible{display:block}
+    .dq-bottom-title{font-size:15px;font-weight:700;color:#991b1b;margin-bottom:10px}
+    .dq-issue-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+    .dq-issue-btn{padding:5px 16px;border:2px solid #6b7280;border-radius:20px;background:white;color:#6b7280;font-size:13px;cursor:pointer;transition:all .2s;font-family:'Inter',sans-serif;font-weight:500}
+    .dq-issue-btn:hover{background:#6b7280;color:white;transform:scale(1.02)}
+    .dq-issue-btn.active{background:#dc2626;color:white !important;border-color:#dc2626 !important}
+    .dq-issue-btn .issue-count{background:rgba(0,0,0,.08);border-radius:50%;padding:0 6px;font-size:11px;margin-left:4px}
+    .dq-issue-btn.active .issue-count{background:rgba(255,255,255,.25)}
+    .dq-clear-highlight-btn{padding:5px 16px;border:2px solid #6b7280;border-radius:20px;background:white;color:#6b7280;font-size:13px;cursor:pointer;transition:all .2s;font-family:'Inter',sans-serif;font-weight:500}
+    .dq-clear-highlight-btn:hover{background:#6b7280;color:white}
+
+    @media(max-width:900px){.two-col{grid-template-columns:1fr}}
+    @media(max-width:768px){.topbar{padding:0 14px}.page-footer-top{padding:20px}.page-footer-bottom{padding:10px 20px}}
+  </style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <div class="uni-name">NL2SQL <span>Chatbot</span></div>
+  </div>
+  <div class="topbar-bot">
+    <div class="bot-icon">&#x1F916;</div>
+    <div class="bot-text">
+      <h2>Reporting Chatbot</h2>
+      <p>Ask in natural language. Get answers from our data.</p>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="two-col">
+
+    <!-- LEFT PANEL -->
+    <div class="left">
+
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-hd-icon">&#x1F4AC;</div>
+          <h3>1. Ask your question</h3>
+        </div>
+        <div class="card-bd">
+          <textarea id="q" rows="3" placeholder="Type your question here..."></textarea>
+          <div class="send-row">
+            <button class="send-btn" id="send-btn" onclick="runQuery()" title="Send (Ctrl+Enter)">&#x27A4;</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-hd-icon">&#x1F5C4;</div>
+          <h3>2. Select data format</h3>
+        </div>
+        <div class="card-bd">
+          <span class="fmt-label">Choose the file formats to fetch data from:</span>
+          <label class="fmt-opt">
+            <input type="checkbox" id="fmt-pdf" value="pdf" onchange="refreshDownloadButtons()">
+            <div class="fmt-badge" style="background:#fdf3f2">&#x1F4D5;</div>
+            <span class="fmt-name">PDF Files (.pdf)</span>
+          </label>
+          <label class="fmt-opt">
+            <input type="checkbox" id="fmt-docx" value="docx" onchange="refreshDownloadButtons()">
+            <div class="fmt-badge" style="background:#f0f5fd">&#x1F4D8;</div>
+            <span class="fmt-name">Word Documents (.doc, .docx)</span>
+          </label>
+          <label class="fmt-opt">
+            <input type="checkbox" id="fmt-xlsx" value="xlsx" onchange="refreshDownloadButtons()">
+            <div class="fmt-badge" style="background:#f1faf6">&#x1F4D7;</div>
+            <span class="fmt-name">Excel Files (.xls, .xlsx)</span>
+          </label>
+          <label class="fmt-opt">
+            <input type="checkbox" id="fmt-other" value="other" onchange="refreshDownloadButtons()">
+            <div class="fmt-badge" style="background:#f6f4fd">&#x1F4D3;</div>
+            <span class="fmt-name">Other Formats (.txt, .csv, .ppt, etc.)</span>
+          </label>
+
+          <button class="get-btn" id="get-btn" onclick="runQuery()">&#x1F50D; Get Answer</button>
+
+          <div style="margin-top:10px">
+            <button class="dl-sidebar-btn" id="dl-sidebar-btn" onclick="downloadChecked()" disabled>
+              &#x2B07; Download Data
+            </button>
+            <div id="dl-fmt-tags" style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="hist-sec" style="display:none">
+        <div class="hist-title">&#x25C8; QUERY HISTORY</div>
+        <div id="hist-list"></div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div id="right">
+      <div class="welcome" id="welcome">
+        <div class="w-title">Welcome to the NL2SQL Chatbot!</div>
+        <div class="w-desc">Ask any question about your data.<br>I will convert it to SQL and fetch the answer for you.</div>
+        <div class="ex-box">
+          <div class="ex-box-title">&#x1F4A1; <strong>Example questions:</strong></div>
+          <ul id="example-list">
+            <li onclick="loadExample(this)">What is the total number of students in each department?</li>
+            <li onclick="loadExample(this)">Show me the list of faculty members.</li>
+            <li onclick="loadExample(this)">How many admissions were there this year?</li>
+            <li onclick="loadExample(this)">What is the fee refund policy?</li>
+            <li onclick="loadExample(this)">Show top 5 students by GPA.</li>
+          </ul>
+        </div>
+      </div>
+      <div id="result" style="display:none"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- PAGE FOOTER -->
+<footer class="page-footer">
+  <div class="page-footer-top">
+    <div class="page-footer-brand">
+      <div>
+        <div style="color:#fff;font-size:16px;font-weight:700;letter-spacing:.3px">NL2SQL Chatbot</div>
+        <div style="font-size:12px;opacity:.75;margin-top:2px">AI-powered data reporting</div>
+      </div>
+    </div>
+  </div>
+  <div class="page-footer-bottom">
+    <span id="copyright-year">&copy; 2026 All Rights Reserved.</span>
+    <span style="font-family:'Roboto Mono',monospace">Reporting Chatbot &mdash; Powered by AI</span>
+  </div>
+</footer>
+
+<script>
+  // ── State ────────────────────────────────────────────────────
+  let queryData      = null;
+  let histLog        = [];
+  let activeTemplate = 'table';
+  let activeHighlight = null;
+
+  document.getElementById('copyright-year').textContent =
+    `\u00A9 ${new Date().getFullYear()} All Rights Reserved.`;
+
+  // ── Format maps ──────────────────────────────────────────────
+  const FMT = {
+    pdf:   { label: 'PDF',   exp: 'html'  },
+    docx:  { label: 'Word',  exp: 'docx'  },
+    xlsx:  { label: 'Excel', exp: 'excel' },
+    other: { label: 'Text',  exp: 'csv'   }
+  };
+
+  document.getElementById('q').addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') runQuery();
+  });
+
+  function loadExample(el) {
+    document.getElementById('q').value = el.textContent.trim();
+    document.getElementById('q').focus();
+  }
+
+  function esc(s) {
+    if (s == null) return '';
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function dedupeKeys(keys) {
+    var seen = {};
+    return keys.map(function(key) {
+      if (!seen[key]) {
+        seen[key] = 1;
+        return key;
+      }
+      seen[key] += 1;
+      return key + '_' + seen[key];
+    });
+  }
+
+  function checkedIds() {
+    return ['pdf', 'docx', 'xlsx', 'other'].filter(function(id) {
+      return document.getElementById('fmt-' + id).checked;
+    });
+  }
+
+  function showRight(html) {
+    document.getElementById('welcome').style.display = 'none';
+    var r = document.getElementById('result');
+    r.style.display = 'block';
+    r.innerHTML = html;
+  }
+
+  // ── MAIN QUERY ───────────────────────────────────────────────
+  async function runQuery() {
+    var question = document.getElementById('q').value.trim();
+    if (!question) return;
+
+    var sendBtn = document.getElementById('send-btn');
+    var getBtn  = document.getElementById('get-btn');
+    sendBtn.disabled = true;
+    getBtn.disabled  = true;
+    getBtn.innerHTML = '&#x23F3; Processing...';
+
+    showRight(
+      '<div class="res-card">' +
+        '<div class="res-hd"><div class="res-hd-q">' + esc(question) + '</div></div>' +
+        '<div class="loading-box"><div class="spinner"></div>Generating SQL and fetching results&hellip;</div>' +
+      '</div>'
+    );
+
+    try {
+      var res = await fetch('/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: question, formats: checkedIds() })
+      });
+      var data = await res.json();
+
+      console.log('[NL2SQL] API response:', JSON.stringify(data, null, 2));
+
+      var route   = data.route || 'SQL';
+      var payload = data.data  || data;
+
+      if (data.success === false) {
+        var msg = data.message || 'Something went wrong. Please try rephrasing.';
+        showRight(wrapCard(question, 'ERROR', '<div class="err-box">&#x26A0; ' + esc(msg) + '</div>'));
+        addHist(question, msg, 'ERROR');
+        resetButtons(sendBtn, getBtn);
+        return;
+      }
+
+      if (route === 'OUT_OF_SCOPE') {
+        var msg = data.message || payload.answer || 'This question is outside available data scope.';
+        queryData = { question: question, sql: 'N/A (Out of Scope)', columns: ['Message'], rows: [{'Message': msg}], count: 1 };
+        showRight(wrapCard(question, 'OUT OF SCOPE', '<div class="oos-box">&#x2139;&#xFE0F; &nbsp;' + esc(msg) + '</div>'));
+        addHist(question, msg, 'OUT_OF_SCOPE');
+
+      } else if (route === 'POLICY') {
+        var answer  = payload.answer  || data.answer  || '';
+        var sources = payload.sources || data.sources || [];
+        var srcText = sources.map(function(s){ return (s.document_name || 'Doc') + ' (Pg ' + (s.page_number || 'N/A') + ')'; }).join(', ');
+        queryData = { question: question, sql: 'RAG POLICY SEARCH', columns: ['Answer', 'Sources'], rows: [{'Answer': answer, 'Sources': srcText}], count: 1 };
+        showRight(wrapCard(question, 'POLICY', buildPolicyBody(answer, sources)));
+        addHist(question, answer, 'POLICY');
+
+      } else if (route === 'SQL') {
+        queryData = buildQD(payload, question);
+        activeTemplate = 'table';
+        activeHighlight = null;
+        showRight(buildSqlCard(queryData));
+        addHist(question, queryData.sql, 'SQL');
+
+      } else if (route === 'HYBRID') {
+        var policyPart = payload.policy_result || {};
+        var sqlPart    = payload.sql_result    || {};
+        var html = '';
+        if (policyPart.answer) {
+          html += '<div class="res-card">' + hdr(question, 'POLICY', null) + buildPolicyBody(policyPart.answer, policyPart.sources) + '</div>';
+        }
+        queryData = buildQD(sqlPart, question);
+        activeTemplate = 'table';
+        activeHighlight = null;
+        html += buildSqlCard(queryData);
+        showRight(html);
+        addHist(question, queryData.sql, 'HYBRID');
+
+      } else {
+        queryData = buildQD(payload, question);
+        activeTemplate = 'table';
+        activeHighlight = null;
+        showRight(buildSqlCard(queryData));
+        addHist(question, queryData.sql, route);
+      }
+
+    } catch(err) {
+      showRight(wrapCard(question, 'ERROR', '<div class="err-box">&#x26A0; Network error: ' + esc(err.message) + '</div>'));
+    }
+
+    resetButtons(sendBtn, getBtn);
+    refreshDownloadButtons();
+  }
+
+  function resetButtons(sendBtn, getBtn) {
+    sendBtn.disabled = false;
+    getBtn.disabled  = false;
+    getBtn.innerHTML = '&#x1F50D; Get Answer';
+  }
+
+  // ── Card builders ────────────────────────────────────────────
+  function hdr(question, badge, count) {
+    var meta = count != null ? count + ' row' + (count !== 1 ? 's' : '') + ' returned' : '';
+    return '<div class="res-hd">' +
+      '<div class="res-hd-q">' + esc(question) + '</div>' +
+      '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">' +
+        '<span style="background:rgba(255,255,255,.2);border-radius:4px;font-family:\'Roboto Mono\',monospace;font-size:10px;padding:2px 7px;font-weight:700">' + badge + '</span>' +
+        (meta ? '<span class="res-hd-meta">' + meta + '</span>' : '') +
+      '</div>' +
+    '</div>';
+  }
+
+  function wrapCard(question, route, body) {
+    return '<div class="res-card">' + hdr(question, route, null) + body + '</div>';
+  }
+
+  function buildQD(data, question) {
+    var rows = data.rows || [];
+    var columns = (data.columns && data.columns.length) ? data.columns : [];
+    if (columns.length === 0 && rows.length > 0) columns = dedupeKeys(Object.keys(rows[0]));
+    return {
+        sql: data.sql || '',
+        columns: columns,
+        rows: rows,
+        count: data.count != null ? data.count : rows.length,
+        question: question,
+        data_quality: data.data_quality || {
+            total_issues: 0,
+            issue_breakdown: {},
+            affected_rows: {},
+            by_column: {},
+            summary: 'No data quality issues detected.',
+            total_rows: rows.length
+        }
+    };
+  }
+
+  // ─── PARSE ISSUE TYPES FROM SUMMARY ──────────────────────────
+  function parseIssuesFromSummary(summary) {
+    var issueMap = {};
+    if (!summary) return issueMap;
+
+    var match = summary.match(/Found \d+ issue\(s\): (.*?)\./);
+    if (match) {
+        var parts = match[1].split(',');
+        parts.forEach(function(part) {
+            part = part.trim();
+            var countMatch = part.match(/(\d+)\s+(.+)/);
+            if (countMatch) {
+                var count = parseInt(countMatch[1]);
+                var label = countMatch[2].trim();
+                var issueType = label.toLowerCase().replace(/\s+/g, '_');
+                issueMap[issueType] = count;
+            }
+        });
+    }
+    return issueMap;
+  }
+
+  function detectIssueTypes(dataQuality) {
+    var breakdown = dataQuality.issue_breakdown || {};
+    if (Object.keys(breakdown).length === 0 && dataQuality.summary) {
+        breakdown = parseIssuesFromSummary(dataQuality.summary);
+    }
+    return breakdown;
+  }
+
+  // ─── HIGHLIGHT FUNCTIONS ─────────────────────────────────────
+  function toggleHighlight(issueType, rowIndices) {
+    var rows = document.querySelectorAll('#tmpl-body table tbody tr, #tmpl-body .minimal-row');
+
+    if (activeHighlight === issueType) {
+      clearHighlights();
+      return;
+    }
+
+    clearHighlights();
+
+    rows.forEach(function(row, index) {
+      var rowIndex = index;
+      if (row.dataset && row.dataset.rowIndex !== undefined) {
+        rowIndex = parseInt(row.dataset.rowIndex);
+      }
+      if (rowIndices && rowIndices.includes(rowIndex)) {
+        row.classList.add('highlighted-row');
+        row.style.backgroundColor = '#FEE2E2';
+        row.style.borderLeft = '4px solid #DC2626';
+      }
+    });
+
+    activeHighlight = issueType;
+
+    var btns = document.querySelectorAll('.dq-issue-btn');
+    btns.forEach(function(btn) {
+      btn.classList.toggle('active', btn.dataset.issueType === issueType);
+    });
+  }
+
+  function clearHighlights() {
+    var rows = document.querySelectorAll('#tmpl-body table tbody tr, #tmpl-body .minimal-row');
+    rows.forEach(function(row) {
+      row.classList.remove('highlighted-row');
+      row.style.backgroundColor = '';
+      row.style.borderLeft = '';
+    });
+    activeHighlight = null;
+
+    var btns = document.querySelectorAll('.dq-issue-btn');
+    btns.forEach(function(btn) {
+      btn.classList.remove('active');
+    });
+  }
+
+  function toggleDqSection() {
+    var section = document.getElementById('dq-bottom-section');
+    var arrow = document.getElementById('dq-arrow');
+    if (section) {
+      section.classList.toggle('visible');
+      if (arrow) {
+        arrow.classList.toggle('open');
+      }
+      if (section.classList.contains('visible')) {
+        setTimeout(function() {
+          section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 100);
+      }
+    }
+  }
+
+  // ─── GENERATE ISSUE BUTTONS ──────────────────────────────────
+  function generateIssueButtons(dataQuality, totalRows) {
+    var issueLabels = {
+        'missing_value': 'Missing Values',
+        'placeholder_value': 'Placeholders',
+        'type_mismatch': 'Type Mismatches',
+        'suspicious_value': 'Suspicious Values',
+        'pattern_anomaly': 'Pattern Anomalies',
+        'length_anomaly': 'Length Anomalies',
+        'format_anomaly': 'Format Anomalies',
+        'statistical_outlier': 'Outliers',
+        'duplicate_value': 'Duplicates',
+        'cardinality_anomaly': 'Cardinality Issues'
+    };
+
+    var issueColors = {
+        'missing_value': '#DC2626',
+        'placeholder_value': '#F59E0B',
+        'type_mismatch': '#8B5CF6',
+        'suspicious_value': '#EF4444',
+        'pattern_anomaly': '#EC4899',
+        'length_anomaly': '#14B8A6',
+        'format_anomaly': '#F97316',
+        'statistical_outlier': '#6366F1',
+        'duplicate_value': '#E11D48',
+        'cardinality_anomaly': '#8B5CF6'
+    };
+
+    var breakdown = detectIssueTypes(dataQuality);
+    var affectedRows = dataQuality.affected_rows || {};
+    var allRows = [];
+    for (var i = 0; i < totalRows; i++) {
+        allRows.push(i);
+    }
+
+    var buttonsHtml = '';
+    var issueCount = 0;
+
+    var hasIssues = false;
+    for (var key in breakdown) {
+        if (breakdown.hasOwnProperty(key) && breakdown[key] > 0) {
+            hasIssues = true;
+            break;
+        }
+    }
+
+    if (!hasIssues && dataQuality.total_issues > 0) {
+        buttonsHtml += '<button class="dq-issue-btn" data-issue-type="all_issues" ' +
+            'style="border-color:#DC2626;color:#DC2626;" ' +
+            'onclick="toggleHighlight(\'all_issues\', ' + JSON.stringify(allRows) + ')">' +
+            'All Issues <span class="issue-count">' + dataQuality.total_issues + '</span>' +
+        '</button>';
+        issueCount++;
+    } else {
+        for (var issueType in breakdown) {
+            if (breakdown.hasOwnProperty(issueType) && breakdown[issueType] > 0) {
+                var color = issueColors[issueType] || '#6B7280';
+                var label = issueLabels[issueType] || issueType.replace(/_/g, ' ').replace(/\b\w/g, function(l){ return l.toUpperCase(); });
+                var count = breakdown[issueType];
+                var rowIndices = affectedRows[issueType] || [];
+
+                if (rowIndices.length === 0) {
+                    rowIndices = allRows.slice();
+                }
+
+                buttonsHtml += '<button class="dq-issue-btn" data-issue-type="' + issueType + '" ' +
+                    'style="border-color:' + color + ';color:' + color + ';" ' +
+                    'onclick="toggleHighlight(\'' + issueType + '\', ' + JSON.stringify(rowIndices) + ')">' +
+                    label + ' <span class="issue-count">' + count + '</span>' +
+                '</button>';
+                issueCount++;
+            }
+        }
+
+        if (issueCount === 0 && dataQuality.total_issues > 0) {
+            buttonsHtml += '<button class="dq-issue-btn" data-issue-type="all_issues" ' +
+                'style="border-color:#DC2626;color:#DC2626;" ' +
+                'onclick="toggleHighlight(\'all_issues\', ' + JSON.stringify(allRows) + ')">' +
+                'All Issues <span class="issue-count">' + dataQuality.total_issues + '</span>' +
+            '</button>';
+            issueCount++;
+        }
+    }
+
+    buttonsHtml += '<button class="dq-clear-highlight-btn" onclick="clearHighlights()">✕ Clear Highlights</button>';
+
+    return buttonsHtml;
+  }
+
+  // ── Build SQL result card ────────────────────────────────────
+  function buildSqlCard(d) {
+    var sql = d.sql, columns = d.columns, rows = d.rows, count = d.count, question = d.question;
+
+    var dataQuality = d.data_quality || {
+      total_issues: 0,
+      issue_breakdown: {},
+      affected_rows: {},
+      by_column: {},
+      summary: 'No data quality issues detected.',
+      total_rows: rows.length
+    };
+    var hasAnomalies = dataQuality.total_issues > 0;
+    var totalRows = dataQuality.total_rows || rows.length;
+
+    var templates = [
+        { key:'table',     label:'&#x1F4CB; Table'     },
+        { key:'card',      label:'&#x1F0CF; Cards'     },
+        { key:'report',    label:'&#x1F4C4; Report'    },
+        { key:'dashboard', label:'&#x1F4CA; Dashboard' },
+        { key:'minimal',   label:'&#x25FB; Minimal'    },
+        { key:'analytics', label:'&#x1F52C; Analytics' }
+    ];
+
+    var tabsHtml = templates.map(function(t) {
+        return '<button class="tmpl-tab' + (activeTemplate === t.key ? ' active' : '') + '" ' +
+            'onclick="switchTemplate(\'' + t.key + '\')">' + t.label + '</button>';
+    }).join('');
+
+    var dlBtns = buildExportButtons();
+
+    var html = '<div class="res-card" id="sql-res-card">';
+    html += hdr(question, 'SQL', count);
+
+    var topBannerHtml = '';
+    if (hasAnomalies) {
+        var issueListHtml = generateIssueButtons(dataQuality, totalRows);
+
+        topBannerHtml =
+            '<div class="dq-top-banner" onclick="toggleDqSection()">' +
+                '<div class="dq-info">' +
+                    '<span class="dq-badge">' + dataQuality.total_issues + '</span>' +
+                    '<span class="dq-text">' +
+                        '<strong>' + dataQuality.total_issues + '</strong> data quality issue(s) found in <strong>' + totalRows + '</strong> records' +
+                    '</span>' +
+                '</div>' +
+                '<div style="display:flex;align-items:center;gap:10px;">' +
+                    '<span class="dq-arrow" id="dq-arrow">&#x25BC;</span>' +
+                '</div>' +
+            '</div>' +
+            '<div class="dq-bottom-section" id="dq-bottom-section">' +
+                '<div class="dq-bottom-title">&#x1F4CA; Click an issue type to highlight affected rows:</div>' +
+                '<div class="dq-issue-list">' + issueListHtml + '</div>' +
+            '</div>';
+    } else {
+        topBannerHtml =
+            '<div class="dq-top-banner" style="background:#f1faf6;border-bottom-color:#c6e8da;cursor:default;">' +
+                '<div class="dq-info">' +
+                    '<span class="dq-badge" style="background:#4fa58a;">&#x2713;</span>' +
+                    '<span class="dq-text" style="color:#3f8f76;">' +
+                        '✅ No data quality issues detected in <strong style="color:#3f8f76">' + totalRows + '</strong> records' +
+                    '</span>' +
+                '</div>' +
+            '</div>';
+    }
+    html += topBannerHtml;
+
+    if (sql) {
+        html += '<div class="sql-bar">' +
+            '<div class="sql-lbl">TRANSLATED SQL QUERY</div>' +
+            '<div class="sql-txt">' + esc(sql) + '</div>' +
+        '</div>';
+    }
+
+    html += '<div class="tmpl-bar"><span class="tmpl-bar-lbl">VIEW AS:</span>' + tabsHtml + '</div>';
+    html += '<div id="tmpl-body">' + renderTemplateBody(d, activeTemplate, dataQuality) + '</div>';
+
+    html += '<div class="res-foot">' +
+        '<span>' + count + ' row' + (count !== 1 ? 's' : '') + ' returned' +
+        (hasAnomalies ? ' &middot; <span style="color:#dc2626;font-weight:600;">' + dataQuality.total_issues + ' data quality issue(s)</span>' : '') +
+        '</span>' +
+        '<div class="exp-group" id="exp-group">' + dlBtns + '</div>' +
+    '</div>';
+
+    html += '</div>';
+    return html;
+  }
+
+  function buildExportButtons() {
+    var ids = checkedIds();
+    if (ids.length === 0) {
+      return '<button class="exp-btn" onclick="doExport(\'csv\')">&#x2B07; CSV</button>' +
+             '<button class="exp-btn" onclick="doExport(\'excel\')">&#x2B07; Excel</button>';
+    }
+    return ids.map(function(id) {
+      return '<button class="exp-btn" onclick="doExport(\'' + FMT[id].exp + '\')" title="Download as ' + FMT[id].label + '">' +
+             '&#x2B07; ' + FMT[id].label + '</button>';
+    }).join('');
+  }
+
+  function switchTemplate(key) {
+    if (!queryData) return;
+    activeTemplate = key;
+
+    var tabs = document.querySelectorAll('.tmpl-tab');
+    tabs.forEach(function(btn) {
+      var isActive = btn.getAttribute('onclick') === "switchTemplate('" + key + "')";
+      btn.classList.toggle('active', isActive);
+    });
+
+    var body = document.getElementById('tmpl-body');
+    if (body) body.innerHTML = renderTemplateBody(queryData, key, queryData.data_quality);
+  }
+
+  // ── Template renderers ───────────────────────────────────────
+  function renderTemplateBody(d, tmpl, dataQuality) {
+    var sql = d.sql, columns = d.columns, rows = d.rows, count = d.count, question = d.question;
+    var now = new Date().toLocaleString();
+
+    if (!rows || rows.length === 0) {
+        return '<div class="zero-box">No data returned for this query.</div>';
+    }
+
+    var cols = columns.length ? columns : (rows.length ? dedupeKeys(Object.keys(rows[0])) : []);
+
+    var templateContent = '';
+
+    if (tmpl === 'table') {
+        var thead = cols.map(function(c) { return '<th>' + esc(c) + '</th>'; }).join('');
+        var tbody = rows.map(function(row, rowIndex) {
+            return '<tr data-row-index="' + rowIndex + '">' + cols.map(function(col) {
+                var v = row[col];
+                return '<td>' + (v != null ? esc(String(v)) : '<span class="null-val">NULL</span>') + '</td>';
+            }).join('') + '</tr>';
+        }).join('');
+        templateContent = '<div class="tbl-wrap"><table><thead><tr>' + thead + '</tr></thead><tbody>' + tbody + '</tbody></table></div>';
+    }
+    else if (tmpl === 'card') {
+        var cards = rows.map(function(row) {
+            return '<div class="data-card-item">' + cols.map(function(col) {
+                return '<div class="data-card-field">' +
+                    '<div class="data-card-key">' + esc(col) + '</div>' +
+                    '<div class="data-card-val">' + (row[col] != null ? esc(String(row[col])) : '&mdash;') + '</div>' +
+                '</div>';
+            }).join('') + '</div>';
+        }).join('');
+        templateContent = '<div class="card-grid-view">' + cards + '</div>';
+    }
+    else if (tmpl === 'report') {
+        var thead = cols.map(function(c) { return '<th>' + esc(c) + '</th>'; }).join('');
+        var tbody = rows.map(function(row) {
+            return '<tr>' + cols.map(function(col) {
+                return '<td>' + (row[col] != null ? esc(String(row[col])) : 'NULL') + '</td>';
+            }).join('') + '</tr>';
+        }).join('');
+        templateContent = '<div class="report-view">' +
+            '<div class="report-logo-bar">GENERATED REPORT</div>' +
+            '<div class="report-heading">' + esc(question) + '</div>' +
+            '<div class="report-meta-bar">Generated: ' + now + ' &middot; ' + count + ' rows returned</div>' +
+            '<div class="report-sql-block">SQL: ' + esc(sql) + '</div>' +
+            '<div class="tbl-wrap"><table><thead><tr>' + thead + '</tr></thead><tbody>' + tbody + '</tbody></table></div>' +
+            '<div class="report-summary-bar">Total records: ' + count + ' &middot; Query executed successfully</div>' +
+        '</div>';
+    }
+    else if (tmpl === 'dashboard') {
+        var firstNumCol = null;
+        for (var ci = 0; ci < cols.length; ci++) {
+            var c = cols[ci];
+            if (rows.some(function(r) { return r[c] != null && !isNaN(parseFloat(r[c])); })) {
+                firstNumCol = c; break;
+            }
+        }
+        var nums = firstNumCol ? rows.map(function(r) { return parseFloat(r[firstNumCol]) || 0; }) : [];
+        var total = nums.reduce(function(a, b) { return a + b; }, 0);
+        var avg = nums.length ? (total / nums.length).toFixed(1) : '&mdash;';
+        var max = nums.length ? Math.max.apply(null, nums) : '&mdash;';
+        var thead = cols.map(function(c) { return '<th>' + esc(c) + '</th>'; }).join('');
+        var tbody = rows.map(function(row) {
+            return '<tr>' + cols.map(function(col) {
+                return '<td>' + (row[col] != null ? esc(String(row[col])) : 'NULL') + '</td>';
+            }).join('') + '</tr>';
+        }).join('');
+        var statsHtml = '';
+        if (nums.length) {
+            statsHtml = '<div class="stat-card"><div class="stat-num">' + avg + '</div><div class="stat-lbl">AVG ' + esc(firstNumCol) + '</div></div>' +
+                        '<div class="stat-card"><div class="stat-num">' + max + '</div><div class="stat-lbl">MAX ' + esc(firstNumCol) + '</div></div>';
+        }
+        templateContent = '<div class="dash-view">' +
+            '<div class="dash-hdr"><div class="dash-hdr-title">' + esc(question) + '</div><div class="dash-hdr-sub">' + now + '</div></div>' +
+            '<div class="dash-stats">' +
+                '<div class="stat-card"><div class="stat-num">' + count + '</div><div class="stat-lbl">TOTAL ROWS</div></div>' +
+                '<div class="stat-card"><div class="stat-num">' + cols.length + '</div><div class="stat-lbl">COLUMNS</div></div>' +
+                statsHtml +
+            '</div>' +
+            '<div class="dash-tbl-wrap">' +
+                '<div class="dash-tbl-head">Data Records</div>' +
+                '<div class="tbl-wrap"><table><thead><tr>' + thead + '</tr></thead><tbody>' + tbody + '</tbody></table></div>' +
+            '</div>' +
+        '</div>';
+    }
+    else if (tmpl === 'minimal') {
+        var headerRow = '<div class="minimal-row" style="font-weight:700;font-size:10px;letter-spacing:1px;color:var(--muted)">' +
+            cols.map(function(c) { return '<span class="minimal-col">' + esc(c.toUpperCase()) + '</span>'; }).join('') +
+        '</div>';
+        var dataRows = rows.map(function(row, rowIndex) {
+            return '<div class="minimal-row" data-row-index="' + rowIndex + '">' + cols.map(function(col) {
+                return '<span class="minimal-col" style="color:var(--txt)">' + (row[col] != null ? esc(String(row[col])) : 'NULL') + '</span>';
+            }).join('') + '</div>';
+        }).join('');
+        templateContent = '<div class="minimal-view">' +
+            '<div class="minimal-q"># ' + esc(question) + '</div>' +
+            '<div class="minimal-sql-line">&gt; ' + esc(sql) + '</div>' +
+            '<hr class="minimal-divider">' +
+            '<div style="font-family:\'Roboto Mono\',monospace">' + headerRow + dataRows + '</div>' +
+            '<hr class="minimal-divider">' +
+            '<span style="font-family:\'Roboto Mono\',monospace;font-size:10px;color:var(--muted)">' + count + ' rows</span>' +
+        '</div>';
+    }
+    else if (tmpl === 'analytics') {
+        var numCol = null;
+        for (var ci = 0; ci < cols.length; ci++) {
+            var c = cols[ci];
+            if (rows.some(function(r) { return r[c] != null && !isNaN(parseFloat(r[c])); })) {
+                numCol = c; break;
+            }
+        }
+        var vals = numCol ? rows.map(function(r) { return parseFloat(r[numCol]) || 0; }) : [];
+        var maxVal = vals.length ? Math.max.apply(null, vals) : 1;
+        var thead = cols.map(function(c) { return '<th>' + esc(c.toUpperCase()) + '</th>'; }).join('');
+        var tbody = rows.map(function(row, ri) {
+            var cells = cols.map(function(col) {
+                return '<td>' + (row[col] != null ? esc(String(row[col])) : '&mdash;') + '</td>';
+            }).join('');
+            var barCell = vals.length
+                ? '<td><div class="bar-bg"><div class="bar-fill" style="width:' + Math.round((vals[ri] / maxVal) * 100) + '%"></div></div></td>'
+                : '';
+            return '<tr>' + cells + barCell + '</tr>';
+        }).join('');
+        var kpiExtra = vals.length
+            ? '<div class="kpi-box"><div class="kpi-num">' + Math.max.apply(null, vals) + '</div><div class="kpi-lbl">MAX ' + esc(numCol) + '</div></div>' +
+              '<div class="kpi-box"><div class="kpi-num">' + (vals.reduce(function(a,b){return a+b;},0)/vals.length).toFixed(1) + '</div><div class="kpi-lbl">AVG</div></div>'
+            : '';
+        templateContent = '<div class="analytics-view">' +
+            '<div class="analytics-title">' + esc(question) + '</div>' +
+            '<div class="analytics-sub">' + count + ' records &middot; ' + now + '</div>' +
+            '<div class="analytics-kpis">' +
+                '<div class="kpi-box"><div class="kpi-num">' + count + '</div><div class="kpi-lbl">RECORDS</div></div>' +
+                '<div class="kpi-box"><div class="kpi-num">' + cols.length + '</div><div class="kpi-lbl">FIELDS</div></div>' +
+                kpiExtra +
+            '</div>' +
+            '<table class="analytics-table">' +
+                '<thead><tr>' + thead + (vals.length ? '<th>DISTRIBUTION</th>' : '') + '</tr></thead>' +
+                '<tbody>' + tbody + '</tbody>' +
+            '</table>' +
+        '</div>';
+    }
+    else {
+        templateContent = '<div class="zero-box">Unknown template.</div>';
+    }
+
+    return templateContent;
+  }
+
+  // ── Sync download buttons ─────────────────────────────────────
+  function refreshDownloadButtons() {
+    var grp = document.getElementById('exp-group');
+    if (grp && queryData) {
+      grp.innerHTML = buildExportButtons();
+    }
+
+    var ids  = checkedIds();
+    var btn  = document.getElementById('dl-sidebar-btn');
+    var tags = document.getElementById('dl-fmt-tags');
+    if (btn) {
+      btn.disabled = ids.length === 0 || !queryData;
+      btn.innerHTML = ids.length
+        ? '&#x2B07; Download (' + ids.map(function(id) { return FMT[id].label; }).join(', ') + ')'
+        : '&#x2B07; Download Data';
+    }
+    if (tags) {
+      tags.innerHTML = ids.map(function(id) {
+        return '<span class="dl-fmt-tag">' + FMT[id].label + '</span>';
+      }).join('');
+    }
+  }
+
+  // ── Policy body ───────────────────────────────────────────────
+  function buildPolicyBody(answer, sources) {
+    var src = '';
+    if (sources && sources.length) {
+      src = '<div style="margin-top:12px;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:6px">SOURCES:</div>';
+      src += sources.map(function(s) {
+        return '<div class="src-item">' +
+          '<strong style="color:var(--navy)">' + esc(s.document_name || 'Document') + '</strong>' +
+          '<span style="color:var(--muted);font-size:11px;margin-left:8px">(Sec: ' + esc(s.section_heading || 'N/A') + ', Pg: ' + esc(String(s.page_number || 'N/A')) + ')</span>' +
+        '</div>';
+      }).join('');
+    }
+    return '<div class="policy-box">' + (answer || '') + src + '</div>';
+  }
+
+  // ── Query history ─────────────────────────────────────────────
+  function addHist(q, sql, route) {
+    histLog.unshift({ q: q, sql: sql, route: route });
+    if (histLog.length > 5) histLog.pop();
+    document.getElementById('hist-sec').style.display = 'block';
+    document.getElementById('hist-list').innerHTML = histLog.map(function(item, i) {
+      return '<div class="hist-item" onclick="loadHist(' + i + ')">' +
+        '<div class="hist-q">' + esc(item.q) + '<span class="rbadge">' + (item.route || 'SQL') + '</span></div>' +
+        '<div class="hist-sql">' + esc(item.sql || '&mdash;') + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function loadHist(i) {
+    document.getElementById('q').value = histLog[i].q;
+    document.getElementById('q').focus();
+  }
+
+  // ── Sidebar download ─────────────────────────────────────────
+  async function downloadChecked() {
+    if (!queryData) {
+      alert('Please click "Get Answer" first to fetch data, then select format(s) and download.');
+      return;
+    }
+    var ids = checkedIds();
+    if (!ids.length) { alert('Please select at least one format.'); return; }
+    for (var i = 0; i < ids.length; i++) {
+      await doExport(FMT[ids[i]].exp);
+    }
+  }
+
+  // ── Export ────────────────────────────────────────────────────
+  async function doExport(format) {
+    if (!queryData) return;
+    try {
+      var res = await fetch('/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          format:   format,
+          columns:  queryData.columns,
+          rows:     queryData.rows,
+          question: queryData.question,
+          sql:      queryData.sql,
+          data_quality: queryData.data_quality || { total_issues: 0, issue_breakdown: {}, affected_rows: {}, by_column: {}, summary: 'No data quality issues detected.' }
+        })
+      });
+      if (!res.ok) {
+        var msg = 'Download failed (status ' + res.status + ')';
+        try {
+          var errData = await res.json();
+          if (errData && errData.error) msg += ': ' + errData.error;
+        } catch(_) {}
+        alert(msg);
+        return;
+      }
+      var blob = await res.blob();
+      var extMap = { csv:'csv', json:'json', excel:'xlsx', html:'html', txt:'txt', docx:'docx' };
+      var ext  = extMap[format] || 'txt';
+      var url  = URL.createObjectURL(blob);
+      var a    = document.createElement('a');
+      a.href = url;
+      a.download = 'results.' + ext;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch(e) {
+      alert('Export error: ' + e.message);
+    }
+  }
+</script>
+</body>
+</html>
