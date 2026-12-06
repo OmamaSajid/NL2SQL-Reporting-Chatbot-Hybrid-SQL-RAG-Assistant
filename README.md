@@ -270,6 +270,5 @@ pytest
 
 Contributions are welcome. Fork the repo, create a feature branch, add tests and open a pull request.
 
-## 📄 License
-
-Add your license here (for example, MIT).
+## Owner: Omama Sajid.
+Thanks for stopping by, bye bye!
